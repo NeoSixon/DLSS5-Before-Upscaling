@@ -582,6 +582,7 @@ ipcMain.handle('game:set-settings', (_event, id, settings) => safeResult(async (
   const next = nrSettings.read(record.exePath, settingsFor(record.settings));
   if (Object.prototype.hasOwnProperty.call(settings || {}, 'enabled')) next.enabled = Boolean(settings.enabled);
   if (Object.prototype.hasOwnProperty.call(settings || {}, 'runBeforeSR')) next.runBeforeSR = Boolean(settings.runBeforeSR);
+  if (Object.prototype.hasOwnProperty.call(settings || {}, 'preset')) next.preset = nrSettings.modelPreset(settings.preset);
   if (Object.prototype.hasOwnProperty.call(settings || {}, 'passes')) {
     const passes = Number(settings.passes);
     if (!Number.isInteger(passes) || passes < 1 || passes > 3) throw new Error('Passes must be 1, 2, or 3');

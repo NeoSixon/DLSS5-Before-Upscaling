@@ -36,7 +36,7 @@ The Neural Rendering backend is downloaded on demand from the independent GPL-3.
 
 https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass
 
-The application currently pins public release v0.7.7 and verifies the release archive with SHA-256 before extraction. The OptiScaler binaries are not included in this application's source or portable executable. During installation, the backend's own licence and attribution files are retained and copied alongside the deployed backend.
+Windows previews bundle a customized GPL-3.0 OptiScaler build from v0.10.3.3 (aec18be1302b45eff6f9de33b04af5935b50c2f8). The CI workflow applies both overlay scripts to that source and takes models and dependencies from the SHA-256 verified standard archive. The NVIDIA NR runtime is supplied separately by the user.
 
 Pinned archive SHA-256:
 `4a315a3b3ee495631bd7cb1f562f609af577443602e507bfc7a7e6749c296258`

@@ -103,12 +103,21 @@ function writeOverlayPrefs(userData, value) {
   return next;
 }
 
+const MODELS = new Set(['0','1','2','4','21','22','23','24','25','26','27','28']);
+function modelPreset(raw) {
+  const value = String(raw ?? '0').toLowerCase();
+  if (value === 'auto') return '0';
+  if (!MODELS.has(value)) throw new Error('Invalid NR preset');
+  return value;
+}
+
 function read(exePath, fallback = {}) {
   const basePass1Style = primaryStyleValue(fallback.pass1Style);
   const base = {
     enabled: fallback.enabled !== false,
     runBeforeSR: fallback.runBeforeSR !== false,
     passes: Number.isInteger(Number(fallback.passes)) ? Number(fallback.passes) : 1,
+    preset: modelPreset(fallback.preset),
     pass1Style: basePass1Style,
     pass2Style: concreteStyleValue(fallback.pass2Style, basePass1Style),
     pass3Style: concreteStyleValue(fallback.pass3Style, basePass1Style)
@@ -117,12 +126,14 @@ function read(exePath, fallback = {}) {
   if (!fs.existsSync(file)) return base;
 
   const text = ini.read(file) || '';
+  const rawPreset = String(ini.get(text, 'DlssNr', 'Preset') ?? base.preset).toLowerCase();
   const parsedPasses = Number(ini.get(text, 'DlssNr', 'Passes'));
   const pass1Style = primaryStyleValue(ini.get(text, 'DlssNr', 'Style'), base.pass1Style);
   return {
     enabled: boolValue(ini.get(text, 'DlssNr', 'Enabled'), base.enabled),
     runBeforeSR: boolValue(ini.get(text, 'DlssNr', 'RunBeforeSR'), base.runBeforeSR),
     passes: Number.isInteger(parsedPasses) && parsedPasses >= 1 && parsedPasses <= 3 ? parsedPasses : base.passes,
+    preset: MODELS.has(rawPreset) ? rawPreset : '0',
     pass1Style,
     pass2Style: concreteStyleValue(ini.get(text, 'DlssNr', 'Pass2Style'), pass1Style),
     pass3Style: concreteStyleValue(ini.get(text, 'DlssNr', 'Pass3Style'), pass1Style)
@@ -189,6 +200,7 @@ function apply(exePath, settings = {}) {
     ['Enabled', settings.enabled === false ? 'false' : 'true'],
     ['RunBeforeSR', settings.runBeforeSR === false ? 'false' : 'true'],
     ['Passes', String(passes)],
+    ...(settings.preset == null ? [] : [['Preset', modelPreset(settings.preset)]]),
     ['Style', pass1Style],
     ['Pass2Style', concreteStyleValue(settings.pass2Style, pass1Style)],
     ['Pass3Style', concreteStyleValue(settings.pass3Style, pass1Style)]
@@ -276,6 +288,7 @@ try {
 } catch {}
 
 module.exports = {
+  modelPreset,
   configFile,
   read,
   apply,

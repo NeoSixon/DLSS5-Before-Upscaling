@@ -60,12 +60,12 @@ test('desktop language is mirrored into managed in-game overlays with CJK glyph 
   assert.match(compat, /overlayLanguageError/);
 });
 
-test('manager backend revision is mgr30 everywhere user-facing update detection relies on it', () => {
+test('manager backend revision is mgr31 everywhere user-facing update detection relies on it', () => {
   for (const rel of [
     'standalone/core/optiscaler.js',
     'standalone/renderer/home-compat.js'
   ]) {
-    assert.match(read(rel), /0\.8\.5-dlss5mgr30/, `${rel} should use mgr30`);
+    assert.match(read(rel), /0\.10\.3\.3-dlss5mgr31/, `${rel} should use mgr31`);
   }
 });
 
@@ -139,7 +139,7 @@ test('advanced restore controls are contextual instead of always-visible Reset b
 });
 
 
-test('manager overlay reports v0.8.5 NR status or waits for temporal evaluate', () => {
+test('manager overlay reports v0.10.3.3 NR status or waits for temporal evaluate', () => {
   const fix = read('scripts/fix-optiscaler-manager-overlay-compile.py');
   assert.match(fix, /DlssNr::ReadStatus\(DlssNr::Backend::Dx12\)/);
   assert.match(fix, /DlssNr::ReadStatus\(DlssNr::Backend::Vulkan\)/);

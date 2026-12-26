@@ -8,6 +8,7 @@ const I18N = {
     addFirstGameTitle: 'Add your first game', addFirstGameBody: "Choose the game's main executable. The app will detect its rendering API and temporal upscaler route.", addGame: 'Add game',
     gameDetected: 'Game detected', neuralRendering: 'DLSS5 Neural Rendering', nrDescription: '',
     runBeforeSr: 'Pre-SR', runBeforeSrBody: 'Choose whether Neural Rendering runs before or after DLSS Super Resolution.', howItWorks: 'How it works',
+    modelLabel: 'NR model', automatic: 'Automatic', modelHelp: 'NVFP4 requires RTX 50. FP8 pass-in-one requires RTX 40 or 50.',
     passes: 'Passes', passesLabel: 'Pass count', passesBody: 'Choose how many Neural Rendering passes are used.', passStyles: 'Per-pass styles', passStylesHelp: 'Each active pass can use its own style.',
     pass1: 'Pass 1', pass2: 'Pass 2', pass3: 'Pass 3', style: 'Style', backendDefault: 'Default', inheritPass1: 'Inherit Pass 1',
     standard: 'Standard', natural: 'Natural', cinematic: 'Cinematic', activeLayer: 'Active', inactiveLayer: 'Inactive',
@@ -33,6 +34,7 @@ const I18N = {
     addFirstGameTitle: '添加你的第一个游戏', addFirstGameBody: '选择游戏主程序，应用会自动检测渲染 API 和可用的时域超分输入。', addGame: '添加游戏',
     gameDetected: '已检测到游戏', neuralRendering: 'DLSS5 神经渲染', nrDescription: '',
     runBeforeSr: 'Pre-SR', runBeforeSrBody: '决定神经渲染在 DLSS 超分之前还是之后运行。', howItWorks: '工作原理',
+    modelLabel: 'NR 模型', automatic: '自动', modelHelp: 'NVFP4 需要 RTX 50 系，FP8 合并模型需要 RTX 40 或 50 系。',
     passes: '层数', passesLabel: '叠加层数', passesBody: '选择神经渲染使用 1、2 或 3 层。', passStyles: '每层风格', passStylesHelp: '每个启用的层都可以独立选择风格。',
     pass1: '第 1 层', pass2: '第 2 层', pass3: '第 3 层', style: '风格', backendDefault: '默认', inheritPass1: '继承第 1 层',
     standard: '标准', natural: '自然', cinematic: '电影', activeLayer: '已启用', inactiveLayer: '未启用',
@@ -187,7 +189,7 @@ function installStyledSelect(select) {
 }
 
 function installStyledSelects() {
-  ['passesSelect', 'pass1Style', 'pass2Style', 'pass3Style', 'languageSelect']
+  ['modelSelect', 'passesSelect', 'pass1Style', 'pass2Style', 'pass3Style', 'languageSelect']
     .map($)
     .filter(Boolean)
     .forEach(installStyledSelect);
@@ -286,6 +288,7 @@ function renderMode(game) {
   $('pipeline').textContent = pre ? t('preSrPipeline') : t('afterSrPipeline');
   $('pipelineExplain').textContent = pre ? t('preSrExplain') : t('afterSrExplain');
   $('presrToggle').checked = pre;
+  $('modelSelect').value = String(game.settings?.preset ?? '0');
   $('passesSelect').value = String(game.settings?.passes || 1);
   renderPassStyles(game);
 }
@@ -330,6 +333,7 @@ function renderGame() {
   $('restoreBtn').disabled = busy || !game.hasBackup;
   $('runtimeBtn').classList.toggle('hidden', Boolean(sharedRuntime));
   $('runtimeBtn').disabled = busy || Boolean(sharedRuntime);
+  $('modelSelect').disabled = busy;
   $('passesSelect').disabled = busy;
   $('presrToggle').disabled = busy;
 
@@ -342,7 +346,7 @@ function renderGame() {
   tech.replaceChildren(
     techItem(t('route'), routeLabel(game)),
     techItem(t('upscalerInputs'), inputLabel(game)),
-    techItem(t('backend'), game.optiscaler?.version || 'OptiScaler NR 0.8.5'),
+    techItem(t('backend'), game.optiscaler?.version || 'OptiScaler NR 0.10.3.3'),
     techItem(t('runtime'), game.runtime?.path || t('missing')),
     techItem(t('executable'), game.exePath)
   );
@@ -518,7 +522,7 @@ $('passesSelect').addEventListener('change', async event => {
   }, false);
 });
 
-for (const [id, key] of [['pass1Style', 'pass1Style'], ['pass2Style', 'pass2Style'], ['pass3Style', 'pass3Style']]) {
+for (const [id, key] of [['modelSelect', 'preset'], ['pass1Style', 'pass1Style'], ['pass2Style', 'pass2Style'], ['pass3Style', 'pass3Style']]) {
   $(id).addEventListener('change', async event => {
     const game = selectedGame();
     if (!game) return;

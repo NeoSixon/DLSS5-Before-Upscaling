@@ -11,10 +11,10 @@ const fileState = require('./file-state');
 const gameProcess = require('./game-process');
 
 const RELEASE = Object.freeze({
-  version: '0.8.5',
-  packageId: '0.8.5-dlss5mgr30',
-  url: 'https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass/releases/download/v0.8.5/OptiScaler-NR-v0.8.5.zip',
-  sha256: '2566f5396f25ba3f368de5dcfcc3f7233e3b7e4cab587f6289d141aea0b0d723',
+  version: '0.10.3.3',
+  packageId: '0.10.3.3-dlss5mgr31',
+  url: 'https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass/releases/download/v0.10.3.3/OptiScaler-NR-v0.10.3.3.zip',
+  sha256: '20074ab0efe88ba5b4de1e87d2b70d032385a64ac60183a4dc9d2c1fe74dda99',
   readme: 'INSTALL-DLSSNR.md'
 });
 
@@ -25,6 +25,7 @@ const LIBRARIES = Object.freeze([
   'D3D12_OptiScaler/D3D12Core.dll'
 ]);
 
+const MODEL_FILES = require('./nr-assets.json');
 const LICENSES = Object.freeze(['DirectX_LICENSE.txt', 'FidelityFX_v1_LICENSE.md', 'FidelityFX_v2_LICENSE.md', 'RenoDX_ATTRIBUTION.txt', 'XeSS_LICENSE.txt']);
 const STYLE_VALUES = new Set(['auto', '0', '1', '2']);
 
@@ -42,28 +43,30 @@ function validatePackage(root) {
     const file = fileState.safePath(root, rel);
     if (pe.getBitness(file) !== 64) throw fail('invalidOptiScalerPackage', `Invalid or missing OptiScaler binary: ${rel}`);
   }
-  for (const rel of ['OptiScaler.ini', RELEASE.readme, 'LICENSE', ...LICENSES.map(file => `Licenses/${file}`)]) {
+  for (const [rel, size] of Object.entries(MODEL_FILES)) {
+    const stat = fs.statSync(fileState.safePath(root, rel), { throwIfNoEntry: false });
+    if (!stat?.isFile() || stat.size !== size) throw fail('invalidOptiScalerPackage', 'Missing or truncated model file: ' + rel);
+  }
+  for (const rel of ['OptiScaler.ini']) {
     if (!fs.existsSync(fileState.safePath(root, rel))) throw fail('invalidOptiScalerPackage', `Missing OptiScaler package file: ${rel}`);
   }
   return true;
 }
 
 function bundledPackageRoot() {
-  const root = path.join(__dirname, '..', 'backend-payload');
-  try {
-    if (fs.existsSync(path.join(root, 'OptiScaler.dll'))) {
-      validatePackage(root);
-      return root;
-    }
-  } catch {}
-  return null;
+  const root = process.resourcesPath && !process.defaultApp
+    ? path.join(process.resourcesPath, 'backend-payload')
+    : path.join(__dirname, '..', 'backend-payload');
+  if (!fs.existsSync(path.join(root, 'OptiScaler.dll'))) return null;
+  validatePackage(root);
+  return root;
 }
 
 async function ensurePackage(cacheRoot) {
   const bundled = bundledPackageRoot();
   if (bundled) return bundled;
 
-  const base = path.join(path.resolve(cacheRoot), 'components', 'OptiScaler-0.8.5-presr');
+  const base = path.join(path.resolve(cacheRoot), 'components', 'OptiScaler-0.10.3.3-presr');
   const archive = base + '.zip';
   if (!download.cached(archive, RELEASE.sha256)) await download.fetchVerified(RELEASE.url, RELEASE.sha256, archive);
   await fs.promises.rm(base, { recursive: true, force: true });
@@ -101,6 +104,7 @@ function configure(text, target, settings = {}, route = null) {
     ['DlssNr', 'FinishedPicture', 'false'],
     ['DlssNr', 'Passes', String(passes)],
     ['DlssNr', 'WorkingScale', '1.0'],
+    ...(settings.preset == null ? [] : [['DlssNr', 'Preset', require('./nr-settings').modelPreset(settings.preset)]]),
     ['DlssNr', 'Style', pass1Style],
     ['DlssNr', 'Pass2Style', concreteStyleValue(settings, 'pass2Style', pass1Style)],
     ['DlssNr', 'Pass3Style', concreteStyleValue(settings, 'pass3Style', pass1Style)],
@@ -152,14 +156,16 @@ function copyPlan(root, api) {
   const plan = [
     ['OptiScaler.dll', hookFor(api)],
     ...LIBRARIES.map(file => [`OptiScaler/${file}`, `OptiScaler/${file}`]),
+    ...Object.keys(MODEL_FILES).map(file => [file, file]),
     ...LICENSES.map(file => [`Licenses/${file}`, `OptiScaler/licenses/${file}`]),
     ['LICENSE', 'OptiScaler/licenses/LICENSE.GPL-3.0.txt'],
     [RELEASE.readme, 'OptiScaler/README-DLSSNR.txt']
   ];
-  if (fs.existsSync(path.join(root, 'DLSS5-MANAGER-BACKEND.txt'))) {
-    plan.push(['DLSS5-MANAGER-BACKEND.txt', 'OptiScaler/DLSS5-MANAGER-BACKEND.txt']);
+  if (fs.existsSync(path.join(root, 'DLSS5-BEFORE-UPSCALING-BACKEND.txt'))) {
+    plan.push(['DLSS5-BEFORE-UPSCALING-BACKEND.txt', 'OptiScaler/DLSS5-BEFORE-UPSCALING-BACKEND.txt']);
   }
-  return plan.map(([from, to]) => ({ from: fileState.safePath(root, from), to }));
+  // The stock developer archive omits documents. The custom build adds them.
+  return plan.filter(([from]) => fs.existsSync(fileState.safePath(root, from))).map(([from, to]) => ({ from: fileState.safePath(root, from), to }));
 }
 
 function checkConflicts(gameDir, exePath, api) {

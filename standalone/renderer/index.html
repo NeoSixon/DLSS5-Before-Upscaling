@@ -126,6 +126,18 @@
               <div class="game-config-head"><h2 data-i18n="passes">Passes</h2></div>
               <div class="game-config-body">
                 <div class="passes-setting-row">
+                  <div><strong id="modelTitle" data-i18n="modelLabel">NR model</strong><p data-i18n="modelHelp"></p></div>
+                  <select id="modelSelect" aria-labelledby="modelTitle" style="width: auto; max-width: 55%">
+                    <option value="0" data-i18n="automatic">Automatic</option>
+                    <option value="1">FP8 Original</option><option value="2">FP8 Optimized</option>
+                    <option value="23">FP8 2× 4K</option><option value="24">FP8 3× 4K</option>
+                    <option value="25">INT8 Original</option><option value="26">INT8 2×</option>
+                    <option value="27">INT8 Original Alt</option><option value="28">INT8 2× Alt</option>
+                    <option value="4">NVFP4 Original</option>
+                    <option value="21">NVFP4 2× 4K</option><option value="22">NVFP4 3× 4K</option>
+                  </select>
+                </div>
+                <div class="passes-setting-row">
                   <div>
                     <strong data-i18n="passesLabel">Pass count</strong>
                     <p data-i18n="passesBody">Choose how many Neural Rendering passes are used.</p>
@@ -162,7 +174,7 @@
                   <div class="runtime-config-actions"><div class="runtime-status" id="runtimeStatus">—</div><button class="ghost" id="runtimeBtn" data-i18n="importRuntime">Import runtime</button></div>
                 </div>
                 <div class="runtime-config-row">
-                  <div><strong data-i18n="backend">Backend</strong><p>OptiScaler Pre-SR · v0.7.7</p></div>
+                  <div><strong data-i18n="backend">Backend</strong><p>OptiScaler Pre-SR · v0.10.3.3</p></div>
                   <div class="runtime-config-actions"><button class="primary install-button" id="installBtn" data-i18n="install">Install Neural Rendering</button><span class="inline-status" id="inlineStatus"></span></div>
                 </div>
                 <div class="runtime-config-row">

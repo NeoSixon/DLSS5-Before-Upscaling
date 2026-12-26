@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Patch pinned OptiScaler v0.7.7 with an independent DLSS 5 Manager overlay.
+# Patch pinned OptiScaler v0.10.3.3 with an independent DLSS 5 Manager overlay.
 #
 # The manager panel has its own visibility state and never opens OptiScaler's
 # stock RenderMainMenuWindow. It reuses OptiScaler's existing ImGui renderer
@@ -765,16 +765,9 @@ def main() -> int:
     text = replace_once(text, begin_anchor,
                         begin_anchor + "    const bool interactiveVisible = _isVisible || dlss5ManagerOverlayVisible;\n",
                         "begin-frame visibility")
-    old_begin_condition = "        config->ShowFps.value_or_default() || _isVisible || ImGui::notifications.size() > 0 || scanIndicator ||"
-    new_begin_condition = "        config->ShowFps.value_or_default() || interactiveVisible || ImGui::notifications.size() > 0 || scanIndicator ||"
-    modern_begin_condition = "        config->ShowFps.value_or_default() || _isVisible || ImGui::notifications.size() > 0 ||\n        (config->DlssNrCompare.value_or_default() != 0 && config->DlssNrCompareTags.value_or_default()))"
-    modern_begin_replacement = "        config->ShowFps.value_or_default() || interactiveVisible || ImGui::notifications.size() > 0 ||\n        (config->DlssNrCompare.value_or_default() != 0 && config->DlssNrCompareTags.value_or_default()))"
-    if old_begin_condition in text:
-        text = replace_once(text, old_begin_condition, new_begin_condition, "begin-frame condition")
-    elif modern_begin_condition in text:
-        text = replace_once(text, modern_begin_condition, modern_begin_replacement, "modern begin-frame condition")
-    else:
-        raise RuntimeError("pinned begin-frame condition block not found")
+    condition = "config->ShowFps.value_or_default() || _isVisible || ImGui::notifications.size() > 0 ||"
+    text = replace_once(text, condition, condition.replace("_isVisible", "interactiveVisible"),
+                        "begin-frame condition")
     text = replace_once(text, "        OptiInput::FeedImGui(_isVisible);",
                         "        OptiInput::FeedImGui(interactiveVisible);", "ImGui input feed")
 

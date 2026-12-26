@@ -6,14 +6,18 @@
   },
   "files": [
     "standalone/**/*",
+    "!standalone/backend-payload/**/*",
     "package.json",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "!standalone/electron-builder.json"
   ],
+  "extraResources": [
+    { "from": "standalone/backend-payload", "to": "backend-payload" }
+  ],
   "extraMetadata": {
     "name": "dlss5-before-upscaling",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Configure DLSS 5 Neural Rendering before the upscaling stage.",
     "main": "standalone/main.js",
     "author": "NeoSixon",

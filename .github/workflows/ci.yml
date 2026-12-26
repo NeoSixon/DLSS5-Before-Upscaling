@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'upgrade/nr-1.1.0']
   workflow_dispatch:
 
 permissions:
@@ -56,11 +56,11 @@ jobs:
     steps:
       - name: Checkout app
         uses: actions/checkout@v4
-      - name: Checkout pinned OptiScaler NR v0.8.5 source
+      - name: Checkout pinned OptiScaler NR v0.10.3.3 source
         uses: actions/checkout@v4
         with:
           repository: wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass
-          ref: 0dfd181a4e5e3bd0cdf9b5a2e75530fc616ad0b6
+          ref: aec18be1302b45eff6f9de33b04af5935b50c2f8
           path: _backend
           submodules: recursive
       - name: Patch DLSS5 Before Upscaling in-game overlay
@@ -72,25 +72,6 @@ jobs:
       - name: Build custom OptiScaler backend
         shell: pwsh
         run: msbuild _backend/OptiScaler.sln /m /p:Configuration=Release /p:Platform=x64 /p:PostBuildEventUseInBuild=false /verbosity:minimal
-      - name: Stage custom backend payload
-        shell: pwsh
-        run: |
-          Push-Location _backend
-          ./package_release.ps1 -Version dlss5mgr30 -SkipBuild
-          Pop-Location
-          $dst = 'standalone/backend-payload'
-          Remove-Item $dst -Recurse -Force -ErrorAction SilentlyContinue
-          Expand-Archive '_backend/release/OptiScaler-NR-dlss5mgr30.zip' -DestinationPath $dst -Force
-          @"
-          Custom backend for DLSS5 Before Upscaling.
-          Upstream: wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass
-          Upstream commit: 0dfd181a4e5e3bd0cdf9b5a2e75530fc616ad0b6 (release v0.8.5)
-          Visible manager overlay patch: scripts/patch-optiscaler-compact-overlay.py
-          Manager overlay integration patch: scripts/fix-optiscaler-manager-overlay-compile.py
-          The older v0.7.7 NGX compatibility experiments are intentionally not applied.
-          Neural Rendering is handled by the current v0.8.5 backend; its obsolete nvngx.dll_dlssnr.dll helper is not used.
-          OptiScaler remains licensed under GPL-3.0; see LICENSE.
-          "@ | Set-Content "$dst/DLSS5-BEFORE-UPSCALING-BACKEND.txt" -Encoding UTF8
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -98,6 +79,29 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Stage custom backend payload
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dst = 'standalone/backend-payload'
+          $release = node -p "JSON.stringify(require('./standalone/core/optiscaler').RELEASE)" | ConvertFrom-Json
+          curl.exe -fL --retry 3 -o nr.zip $release.url
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash nr.zip -Algorithm SHA256).Hash -ne $release.sha256) { throw 'Invalid NR archive' }
+          Expand-Archive nr.zip -DestinationPath $dst -Force
+          Copy-Item _backend/x64/Release/OptiScaler.dll "$dst/OptiScaler.dll" -Force
+          Copy-Item _backend/LICENSE,_backend/INSTALL-DLSSNR.md $dst
+          Copy-Item _backend/Licenses $dst -Recurse
+          Remove-Item "$dst/SHA256SUMS.txt"
+          @"
+          Custom backend for DLSS5 Before Upscaling.
+          Upstream: wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass
+          Upstream commit: aec18be1302b45eff6f9de33b04af5935b50c2f8 (release v0.10.3.3)
+          Visible manager overlay patch: scripts/patch-optiscaler-compact-overlay.py
+          Manager overlay integration patch: scripts/fix-optiscaler-manager-overlay-compile.py
+          Models and dependencies: SHA-256 verified standard upstream archive.
+          Neural Rendering is handled by the current v0.10.3.3 backend; its obsolete nvngx.dll_dlssnr.dll helper is not used.
+          OptiScaler remains licensed under GPL-3.0; see LICENSE.
+          "@ | Set-Content "$dst/DLSS5-BEFORE-UPSCALING-BACKEND.txt" -Encoding UTF8
       - name: Validate staged custom backend
         shell: pwsh
         run: node -e "require('./standalone/core/optiscaler').validatePackage(require('path').resolve('standalone/backend-payload')); console.log('custom backend payload valid')"
@@ -121,8 +125,8 @@ jobs:
           retention-days: 14
 
 
-  release-v1-0-0:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v1.0.0'
+  release-v1-1-0:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v1.1.0'
     needs: [test, build-windows-preview]
     runs-on: windows-latest
     permissions:
@@ -154,15 +158,15 @@ jobs:
           $srcHash  DLSS5-Before-Upscaling-OptiScaler-source-patch.zip
           "@ | Set-Content "SHA256SUMS.txt" -Encoding ascii
 
-      - name: Publish v1.0.0
+      - name: Publish v1.1.0
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           @"
-          ## DLSS5 Before Upscaling v1.0.0
+          ## DLSS5 Before Upscaling v1.1.0
 
-          First stable 1.0 release of **DLSS5 Before Upscaling**.
+          Updated OptiScaler NR v0.10.3.3 with selectable FP8, NVFP4 and INT8 models.
 
           ### Highlights
           - Per-game DLSS 5 Neural Rendering profiles
@@ -189,4 +193,4 @@ jobs:
           - `SHA256SUMS.txt` — SHA-256 checksums
           "@ | Set-Content "release-notes.md" -Encoding utf8
 
-          gh release create v1.0.0 "release-bin/DLSS5-Before-Upscaling.exe#DLSS5-Before-Upscaling.exe" "DLSS5-Before-Upscaling-OptiScaler-source-patch.zip#DLSS5-Before-Upscaling-OptiScaler-source-patch.zip" "SHA256SUMS.txt#SHA256SUMS.txt" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "DLSS5 Before Upscaling v1.0.0" --notes-file "release-notes.md" --latest
+          gh release create v1.1.0 "release-bin/DLSS5-Before-Upscaling.exe#DLSS5-Before-Upscaling.exe" "DLSS5-Before-Upscaling-OptiScaler-source-patch.zip#DLSS5-Before-Upscaling-OptiScaler-source-patch.zip" "SHA256SUMS.txt#SHA256SUMS.txt" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "DLSS5 Before Upscaling v1.1.0" --notes-file "release-notes.md" --latest

@@ -2,7 +2,7 @@
 """Compatibility and product-UI fixes applied after the independent manager overlay patch.
 
 The manager overlay deliberately reuses OptiScaler's proven ImGui/render/input host, while the
-visible panel is owned by DLSS 5 Neural Rendering Manager. This post-patch adapts pinned v0.7.7
+visible panel is owned by DLSS 5 Neural Rendering Manager. This post-patch adapts pinned v0.10.3.3
 APIs, adds manager-language plumbing, loads CJK glyphs when Chinese is selected, and applies the
 small layout/UX refinements that belong to our panel rather than OptiScaler's stock menu.
 """
@@ -489,12 +489,37 @@ def main() -> int:
         '        const std::string closeHint = shortcut + (zh ? " / Esc 关闭" : " / Esc to close");',
         "localized close hint")
 
+    text = replace_once(text, '#include <dlssnr/DlssNr.h>',
+                        '#include <dlssnr/DlssNr.h>\n#include <dlssnr/NrNvfp4.h>', 'model table')
+    model_combo = r'''
+        const auto preset = DlssNr::Nvfp4::Current(config->DlssNrPreset.value_or_default());
+        if (ImGui::BeginCombo(tr("NR model", "NR 模型"), DlssNr::Nvfp4::ModelName(preset)))
+        {
+            for (const auto& model : DlssNr::Nvfp4::kModels)
+            {
+                const bool selected = model.preset == preset;
+                if (ImGui::Selectable(model.name, selected) && !selected)
+                {
+                    config->DlssNrPreset = model.preset;
+                    if (!DlssNr::ReadStatus(DlssNr::Backend::Vulkan).failureReason.empty())
+                        DlssNr::RetryAfterFailure();
+                    changed = true;
+                }
+                if (selected)
+                    ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+'''
+    anchor = '        const char* styles[] = { tr("Standard",'
+    text = replace_once(text, anchor, model_combo + anchor, 'NR model selection')
+
     # Add a manager-owned language option to the pinned Config surface.
     cfg_h = config_h.read_text(encoding="utf-8-sig")
     cfg_h = replace_once(
         cfg_h,
-        '    CustomOptional<float> MenuBGColorA { 0.99f };',
-        '    CustomOptional<float> MenuBGColorA { 0.99f };\n    CustomOptional<std::string> Dlss5ManagerLanguage { "en" };',
+        '    CustomOptional<float> MenuBGColorA { 0.93f };',
+        '    CustomOptional<float> MenuBGColorA { 0.93f };\n    CustomOptional<std::string> Dlss5ManagerLanguage { "en" };',
         "manager language config field")
     config_h.write_text(cfg_h, encoding="utf-8")
 
@@ -508,7 +533,7 @@ def main() -> int:
 
     # Supply explicit CJK ranges without relying on ImGui's disabled obsolete APIs.
     # English keeps the default range; Chinese uses the system font selected by the app.
-    init_signature = "void MenuCommon::Init(HWND InHwnd, bool isUWP)"
+    init_signature = "#include <dlssnr/NrNvfp4.h>"
     text = replace_once(text, init_signature, MANAGER_GLYPH_RANGES + init_signature,
                         "manager glyph range helper")
     glyph_old = "io.Fonts->GetGlyphRangesDefault()"
