@@ -51,6 +51,7 @@ jobs:
         run: npm test
 
   build-windows-preview:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/main' || github.event.head_commit.message != 'Release v1.1.0'
     needs: test
     runs-on: windows-latest
     steps:
@@ -131,21 +132,32 @@ jobs:
 
   release-v1-1-0:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v1.1.0'
-    needs: [test, build-windows-preview]
+    needs: test
     runs-on: windows-latest
     permissions:
       contents: write
       actions: read
     steps:
+      - name: Verify the tested v1.1.0 candidate
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/51969459320" | ConvertFrom-Json
+          if ($run.head_sha -ne 'f51c42632deda1dba77befa09c3e51fadf876036' -or $run.conclusion -ne 'success') { throw 'Unexpected preview build' }
       - name: Download tested Windows build
         uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: 51969459320
           name: DLSS5-Before-Upscaling-Windows-preview
           path: release-bin
 
       - name: Download backend source patch
         uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: 51969459320
           name: DLSS5-Before-Upscaling-OptiScaler-source-patch
           path: release-source
 
@@ -167,34 +179,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          @"
-          ## DLSS5 Before Upscaling v1.1.0
+          @'
+          ## What's new in v1.1.0
 
-          Updated OptiScaler NR v0.10.3.3 with selectable FP8, NVFP4 and INT8 models.
+          - Updated the managed backend to OptiScaler NR v0.10.3.3.
+          - Select an NR model per game or switch models in the **Insert** overlay.
+          - Added NVFP4 for RTX 50, FP8 pass-in-one for RTX 40 and 50, and INT8 for RTX 30, 40 and 50.
+          - Added 4K-trained 2× and 3× models. Start with **one pass**. The multiplier describes the effect the model approximates.
 
-          ### Highlights
-          - Per-game DLSS 5 Neural Rendering profiles
-          - Native DLSS Pre-SR detection, including DLSS runtimes outside the main EXE directory
-          - Supported temporal FSR/XeSS routing to managed DLSS Super Resolution
-          - 1–3 independent Neural Rendering passes
-          - Standard, Natural and Cinematic styles for every active pass
-          - In-game **Insert** overlay for image-dependent tuning
-          - Launcher discovery plus folder-based/manual game addition
-          - Steam artwork plus local non-Steam artwork discovery with EXE-icon fallback
-          - Refined game Library, profile hero layout and high-resolution app branding
-          - English and Simplified Chinese UI
-          - Portable Windows build
+          ## Upgrade from v1.0
 
-          ### Runtime
-          `nvngx_dlssnr.dll` is **not redistributed**. When required, the app asks you to select a trusted local copy and validates it locally.
+          Close the game, run the new portable EXE, select your game and choose **Update in-game backend**. The updater keeps your original backup and existing NVIDIA runtime. Allow about 2 GB of disk space per game for the models.
 
-          ### Compatibility
-          Game compatibility varies by title, rendering path and game updates. The app does not bypass or disable anti-cheat systems.
+          The app does not bundle `nvngx_dlssnr.dll`. If prompted, select your existing trusted local copy. Compatibility varies by game and rendering path. Avoid use with anti-cheat protected games.
 
-          ### Files
-          - `DLSS5-Before-Upscaling.exe` — portable Windows application
-          - `DLSS5-Before-Upscaling-OptiScaler-source-patch.zip` — source/patch material for the managed backend
-          - `SHA256SUMS.txt` — SHA-256 checksums
-          "@ | Set-Content "release-notes.md" -Encoding utf8
+          ## Downloads
+
+          - `DLSS5-Before-Upscaling.exe` is the portable Windows app.
+          - `DLSS5-Before-Upscaling-OptiScaler-source-patch.zip` contains the overlay patches and backend revision. See the [upstream source](https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass/tree/aec18be1302b45eff6f9de33b04af5935b50c2f8) and the build steps in this repository.
+          - `SHA256SUMS.txt` contains checksums for both downloads.
+          '@ | Set-Content "release-notes.md" -Encoding utf8
 
           gh release create v1.1.0 "release-bin/DLSS5-Before-Upscaling.exe#DLSS5-Before-Upscaling.exe" "DLSS5-Before-Upscaling-OptiScaler-source-patch.zip#DLSS5-Before-Upscaling-OptiScaler-source-patch.zip" "SHA256SUMS.txt#SHA256SUMS.txt" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "DLSS5 Before Upscaling v1.1.0" --notes-file "release-notes.md" --latest
