@@ -105,6 +105,10 @@ jobs:
       - name: Validate staged custom backend
         shell: pwsh
         run: node -e "require('./standalone/core/optiscaler').validatePackage(require('path').resolve('standalone/backend-payload')); console.log('custom backend payload valid')"
+      - name: Exercise model deployment, rollback and restore
+        env:
+          NR_PACKAGE: standalone/backend-payload
+        run: node --test test/nr-models.test.js
       - name: Build Windows portable preview
         run: npm run build:portable
       - name: Upload Windows preview

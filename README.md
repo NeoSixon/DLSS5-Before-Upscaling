@@ -125,6 +125,14 @@ For native DLSS titles, the app uses the detected DLSS path. Where supported, te
 
 When a runtime is needed, the app asks you to select a trusted local copy, validates it locally, and can cache that copy locally for reuse. DLSS5 Before Upscaling does not present itself as an NVIDIA product and does not imply NVIDIA affiliation or endorsement.
 
+## Upgrading from 1.0
+
+Quit the game and use **Install / update backend** for each managed game. Keep the existing NVIDIA runtime. The new backend includes about 2 GB of models per game. Restore Originals removes the managed files. To return to the earlier manager, restore originals first and reinstall with 1.0.
+
+Choose **Automatic** to follow the local runtime. For RTX 50, try **NVFP4 2× 4K** with **one** pass. The 2× and 3× options use one model trained to approximate multiple passes. Pass count controls actual evaluations. FP8 pass-in-one requires RTX 40 or newer. INT8 targets RTX 30 or newer. The Insert overlay uses the upstream model names, which omit the 4K suffix.
+
+Windows CI bundles the customized backend and models. Source builds without the staged payload download the verified stock archive and use the upstream overlay. Follow the Windows preview workflow for the customized overlay.
+
 ## Build from source
 
 Requires Node.js 22+ on Windows.
